@@ -2,9 +2,9 @@ name: Proof
 on:
   push:
     branches: [main]
-    paths: [proof/**, tests/vectors.txt, .github/workflows/proof.yml]
+    paths: [proof/**, reference/**, tests/vectors.txt, .github/workflows/proof.yml]
   pull_request:
-    paths: [proof/**, tests/vectors.txt, .github/workflows/proof.yml]
+    paths: [proof/**, reference/**, tests/vectors.txt, .github/workflows/proof.yml]
 permissions:
   contents: read
 
@@ -30,3 +30,7 @@ jobs:
           ! grep -E 'sorry' build.log
       - name: The model gives the same hashes
         run: lake env lean --run Vectors.lean ../tests/vectors.txt
+      - name: Also for new random inputs
+        run: |
+          python3 ../reference/pairhash.py ${{ github.run_id }} 200 >> ../tests/vectors.txt
+          lake env lean --run Vectors.lean ../tests/vectors.txt

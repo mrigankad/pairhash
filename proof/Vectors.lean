@@ -52,4 +52,4 @@ def main (args : List String) : IO UInt32 := do
       bad := bad + 1
       IO.println s!"{line.take 60}: got {hex}"
   IO.println s!"{good} hashes match, {bad} do not"
-  return if bad == 0 && good == 161 then 0 else 1
+  return if bad == 0 && good >= 161 then 0 else 1

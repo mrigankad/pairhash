@@ -68,8 +68,8 @@ func TestVectors(t *testing.T) {
 		}
 		count++
 	}
-	if count != 161 {
-		t.Errorf("%d vectors, want 161", count)
+	if count < 161 {
+		t.Errorf("%d vectors, want at least 161", count)
 	}
 }
 

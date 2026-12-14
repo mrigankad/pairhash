@@ -1,7 +1,10 @@
 """A slow, obvious pairhash, written from DESIGN.md and sharing no code with the Rust one.
 
 `python reference/pairhash.py > tests/vectors.txt` writes the vectors which every implementation must reproduce.
+With a seed and a count it writes random ones instead.
 """
+import sys
+
 M64, M128, P127 = 2**64 - 1, 2**128 - 1, 2**127 - 1
 
 
@@ -91,11 +94,7 @@ def pairhash(seed, calls):
     return ((a0 + lo) * (a1 + hi) + b & M128) >> 64
 
 
-def main():
-    stream = splitmix(99)
-    data = b"".join(next(stream).to_bytes(8, "little") for _ in range(1000))
-    print("# seed, then calls, then the hash. b<n>: the first n bytes of splitmix64(99), little endian.")
-    print("# z<n>: n zero bytes. u<x>: an integer of up to 64 bits. w<x>: one of 128 bits. <call>*<n>: n times.")
+def fixed_cases():
     cases = [[]]
     cases += [[f"u{x}"] for x in (0, 1, 255, 2**32, 2**64 - 1)]
     cases += [[f"w{x}"] for x in (0, 1, 2**64, 2**128 - 1)]
@@ -104,14 +103,45 @@ def main():
     cases += [[f"u7*{n}"] for n in (127, 128, 129, 256, 257, 1000)]
     cases += [[f"b5*{n}"] for n in (14, 15, 28, 29)]
     cases += [["u1*120", "b40", "u255"], ["u1*119", "b40", "u255"], ["u1*127", "w5"], ["b3000", "z100", "b70", "u255"]]
-    for i, case in enumerate(cases):
+    return [(i % 3, case) for i, case in enumerate(cases)]
+
+
+def random_cases(seed, count):
+    """Lengths are near the edges more often than by chance."""
+    import random
+    r = random.Random(seed)
+
+    def call():
+        kind = r.choice("uuuwbbbbz")
+        if kind == "u":
+            return f"u{r.getrandbits(r.choice([1, 8, 32, 64]))}"
+        if kind == "w":
+            return f"w{r.getrandbits(r.choice([64, 128]))}"
+        n = r.choice([r.randint(0, 40), r.randint(0, 140), r.randint(0, 5000), 1024 * r.randint(1, 4) + r.randint(-17, 17)])
+        return f"{kind}{n}" + r.choice(["", "", "", f"*{r.randint(1, 20)}"])
+
+    return [(r.getrandbits(64), [call() for _ in range(r.randint(0, r.choice([3, 30])))]) for _ in range(count)]
+
+
+def main(args):
+    stream = splitmix(99)
+    data = b"".join(next(stream).to_bytes(8, "little") for _ in range(1000))
+    if args:
+        cases = random_cases(int(args[0]), int(args[1]))
+        print("# random cases from seed", args[0])
+    else:
+        cases = fixed_cases()
+        print("# seed, then calls, then the hash. b<n>: the first n bytes of splitmix64(99), little endian.")
+        print("# z<n>: n zero bytes. u<x>: an integer of up to 64 bits. w<x>: one of 128 bits. <call>*<n>: n times.")
+    for seed, case in cases:
         calls = []
         for c in case:
             c, _, times = c.partition("*")
             x = int(c[1:])
             call = {"u": x, "w": ("u128", x), "b": data[:x] if c[0] == "b" else b"", "z": bytes(x) if c[0] == "z" else b""}[c[0]]
             calls += [call] * int(times or 1)
-        print(i % 3, " ".join(case), f"{pairhash(i % 3, calls):016x}")
+        print(seed, " ".join(case), f"{pairhash(seed, calls):016x}")
 
 
-main()
+if __name__ == "__main__":
+    main(sys.argv[1:])

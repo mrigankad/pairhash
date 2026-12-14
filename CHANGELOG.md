@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.7
+
+The first release. The output is the same as in 0.0.2.
+
+* Every change is tested with 5,000 new random inputs in Rust, C, Go and Python, and with 200 in the Lean model.
+
 ## 0.0.6
 
 The output is the same as in 0.0.2.

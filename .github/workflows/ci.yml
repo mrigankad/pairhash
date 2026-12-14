@@ -75,6 +75,16 @@ jobs:
       - name: The vectors are what the reference makes
         run: python3 reference/pairhash.py | diff - tests/vectors.txt
 
+  # New random inputs every time: Rust, C and Go against the reference.
+  random:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 reference/pairhash.py ${{ github.run_id }} 5000 >> tests/vectors.txt
+      - run: cargo test --release --test vectors
+      - run: gcc -O2 c/test.c -o t && ./t
+      - run: cd go && go test -run Vectors .
+
   go:
     strategy:
       fail-fast: false

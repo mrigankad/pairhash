@@ -18,7 +18,8 @@ to check that it says the right thing. That takes two files:
 
 `loss` is `2 / 2^64`, plus a term for the polynomials which is far smaller.
 
-**Not covered:** that the Rust, C and Go code is the same as the model beyond the test vectors, that the keys are uniform
+**Not covered:** that the Rust, C and Go code is the same as the model (they agree on the test vectors, and on random inputs for
+every change), that the keys are uniform
 and independent, and everything under "What the bound does not cover" in `DESIGN.md`.
 
 ## Run it

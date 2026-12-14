@@ -4,12 +4,17 @@ Many fast hashes are tested hard but have no proof. pairhash has a proven limit:
 secret get the same 64 bit hash at most about once in 6 quintillion tries. It is safe Rust with no dependencies, works
 without the standard library, and needs no special CPU.
 
+```toml
+[dependencies]
+pairhash = { git = "https://github.com/mrigankad/pairhash", tag = "v0.0.7" }
+```
+
 ```rust
 let mut map = pairhash::HashMap::default();
 map.insert("key", 1);
 ```
 
-**Experimental, version 0.0.6.** The output will still change. The proof is checked by Lean, but nobody outside the
+**Experimental, version 0.0.7.** The output will still change. The proof is checked by Lean, but nobody outside the
 project has reviewed what it states.
 
 ## Speed
@@ -59,7 +64,7 @@ knowing the secrets. It says nothing about an attacker who can see hashes, and p
 * [SMHasher3](https://gitlab.com/fwojcik/smhasher3), the default suite: 188 of 188 tests pass ([log](results/smhasher3.txt)), and the
   longer one: 252 of 252 ([log](results/smhasher3-extra.txt))
 * 21 million sparse inputs from aHash's own tests, with no collision
-* 161 hashes that match a separate version written in Python from the design
+* 161 hashes that match a separate version written in Python from the design, and 5,000 new random ones for every change
 * Small versions of the main steps, checked over every possible key
 * Eight bugs planted on purpose, all caught
 

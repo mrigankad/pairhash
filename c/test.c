@@ -22,7 +22,7 @@ int main(int argc, char **argv) {
     static uint8_t zeros[5000];
     uint8_t *data = (uint8_t *)malloc(8000);
     uint64_t state = 99;
-    char line[256];
+    char line[4096];
     int i, j, lines = 0, bad = 0;
     FILE *f = fopen(argc > 1 ? argv[1] : "tests/vectors.txt", "r");
     if (!f || !data) return perror("vectors"), 2;
@@ -65,5 +65,5 @@ int main(int argc, char **argv) {
     printf("%d of %d hashes match\n", lines - bad, lines);
     fclose(f);
     free(data);
-    return bad || lines != 161;
+    return bad || lines < 161;
 }

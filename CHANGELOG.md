@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.5
+
+The output is the same as in 0.0.2.
+
+* A version in Go, in `go/`.
+* The proof: the polynomial term is half of what it was, `d / 2^126`, and the finish has a direct proof instead of only a
+  citation. An exhaustive test in miniature covers the polynomial.
+
 ## 0.0.4
 
 The output is the same as in 0.0.2.

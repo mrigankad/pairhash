@@ -478,6 +478,29 @@ mod tests {
         assert!(worst(|a, k| a ^ k) > 16);
     }
 
+    /// The polynomial with 4 bit words and the prime 2^7 - 1: every pair of sums, every difference, every point. Two
+    /// chains of degree d, added to anything modulo 2^8, may agree at d points at most, even though the moduli
+    /// differ. (Both are below the prime, so only one difference modulo the prime fits one modulo 2^8.)
+    #[test]
+    fn polynomial_bound_holds_exhaustively_in_miniature() {
+        let chain = |sum: u32, s: u32| ((1 + (sum & 15)) * s + (sum >> 4)) * s % 127;
+        // The chains of one block against another
+        for x in 0..256 {
+            for y in 0..x {
+                let mut seen = [0_u32; 256];
+                (0..64).for_each(|s| seen[(chain(x, s).wrapping_sub(chain(y, s)) & 255) as usize] += 1);
+                assert!(*seen.iter().max().unwrap() <= 2, "{x} {y}");
+            }
+        }
+        // Two blocks against one, as the number of blocks can differ: the coefficients of the difference
+        for i in 0..16 * 16 * 31 * 31_i32 {
+            let (a, b, c, d) = (1 + i % 16, i / 16 % 16, i / 256 % 31 - 16, i / 7936 - 15);
+            let mut seen = [0_u32; 127];
+            (0..64).for_each(|s| seen[((((a * s + b) * s + c) * s + d) * s).rem_euclid(127) as usize] += 1);
+            assert!(*seen.iter().max().unwrap() <= 4, "{a} {b} {c} {d}");
+        }
+    }
+
     /// The finishing step with 4 bit words, over every key: for any two different accumulators, all 256 pairs of
     /// results are exactly equally likely.
     #[test]

@@ -42,18 +42,19 @@ hash = ((A0 + lo) * (A1 + hi) + B mod 2^128) >> 64
 
 **Claim.** Take two different sequences of calls, fixed before the keys are drawn, whose first difference is in the
 *value* of a call, not its kind (or where one sequence is the other followed by integers). Then for any `b` chosen
-bits of the hash, they are equal with probability at most `2^-b + 2 * 2^-64 + d / 2^125`, where `d` is the degree of the
+bits of the hash, they are equal with probability at most `2^-b + 2 * 2^-64 + d / 2^126`, where `d` is the degree of the
 polynomials: two for every KiB of a long `write`, and two for every 128 key words. Without the `write`s of more than 64
-bytes it is `2^-b + 2^-64 + d / 2^125`. The last term is below 2^-70 up to 2^60 bytes. So for the full hash the total is about
+bytes it is `2^-b + 2^-64 + d / 2^126`. The last term is below 2^-70 up to 2^60 bytes. So for the full hash the total is about
 2^-63, or 2^-62.4 for long data.
 
 1. *The digest.* Take two long `write`s of the same length with different data. If only the last part differs, then so do
    its words, and the NH theorem applies: the sums of two different inputs have any given difference with probability
    at most 2^-64 (Black, Halevi, Krawczyk, Krovetz, Rogaway, *UMAC*, 1999). This needs `+` and not `^` for the keys. If
    an earlier KiB differs, its sum does except with that same probability, and then the polynomials are different. Two
-   polynomials of degree `d` differ by a given amount at no more than `d` points modulo the prime; the addition modulo
-   2^128 allows two such amounts, and `s` is one of 2^126 points: `2d / 2^126`. So the digests are equal with probability
-   at most `2^-64 + d / 2^125`.
+   polynomials of degree `d` differ by a given amount modulo the prime at no more than `d` points. The addition is modulo
+   2^128, but both values are below the prime, so their difference is between -2^127 and 2^127, and only one number
+   there fits a given one modulo 2^128. `s` is one of 2^126 points. So the digests are equal with probability at most
+   `2^-64 + d / 2^126`.
 2. *The first differing block.* If the first difference is an integer or a length, the accumulators of that block
    differ by `(x - x') * K[i] + (terms without K[i])`. For fixed other keys at most one `K[i]` gives any given sum, so
    the probability is at most 2^-64. If it is the data of two equally long `write`s, the data words differ (the reads are
@@ -62,14 +63,19 @@ bytes it is `2^-b + 2^-64 + d / 2^125`. The last term is below 2^-70 up to 2^60 
 3. *Chaining.* Different blocks give different polynomials (the leading 1 covers different numbers of blocks), so the
    argument of step 1 holds again, for `r`. This is why the digest has a point of its own: its polynomial must not be
    able to depend on `r`, as the coefficients have to be fixed before `r` is drawn.
-4. *Finish.* `hi ^= rotl(lo, 32)` is a bijection. The rest is the Multilinear-HM construction with one pair and 128 bit
-   keys, which is strongly universal (Lemire and Kaser, *Strongly universal string hashing is fast*, 2014): the two
-   hashes are independent and uniform, so any `b` bits agree with probability exactly 2^-b.
+4. *Finish.* `hi ^= rotl(lo, 32)` is a bijection. Call the halves after it `x, y` for one input and `x', y'`
+   for the other. Say `y` and `y'` differ; the other case is the same with `A1`. The two values before the shift differ by
+   `A0 * (y - y') + (terms without A0)`. As `y - y'` is not a multiple of 2^64, it is `2^v` times an odd number with
+   `v < 64`. `A0` is uniform, so the difference is uniform over all numbers with its last `v` bits. Its top 64 bits are
+   then uniform, also after a carry from below. `B` is uniform and independent of the difference, so the first value is
+   uniform, and given the first, the top 64 bits of the second are uniform. The two hashes are therefore independent and
+   uniform, and any `b` bits of them agree with probability exactly 2^-b. (This is Multilinear-HM with one pair, from
+   Lemire and Kaser, *Strongly universal string hashing is fast*, 2014.)
 
 For a map this means that the expected number of other keys in a bucket is what a random function would give, plus a
 negligible term, whichever keys were chosen in advance.
 
-Exhaustive tests of 4 bit versions cover the NH theorem and step 4. Nobody else has checked the proof yet.
+Exhaustive tests of 4 bit versions cover the NH theorem, the polynomial of step 1, and step 4. Nobody else has checked the proof yet.
 
 SMHasher3 was run with the fixed table of `with_seed`, and its seeds only choose `A0`, `A1` and `B`.
 

@@ -75,6 +75,22 @@ jobs:
       - name: The vectors are what the reference makes
         run: python3 reference/pairhash.py | diff - tests/vectors.txt
 
+  go:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: go
+    steps:
+      - uses: actions/checkout@v7
+      - run: go vet ./... && go test ./...
+        shell: bash
+      - run: GOARCH=386 go test ./...
+        if: matrix.os == 'ubuntu-latest'
+
   c-msvc:
     runs-on: windows-latest
     steps:

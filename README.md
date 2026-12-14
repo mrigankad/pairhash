@@ -9,7 +9,7 @@ let mut map = pairhash::HashMap::default();
 map.insert("key", 1);
 ```
 
-**Experimental, version 0.0.4.** The output will still change, and nobody outside the project has checked the proof.
+**Experimental, version 0.0.5.** The output will still change, and nobody outside the project has checked the proof.
 
 ## Speed
 
@@ -75,6 +75,18 @@ pairhash_keys_init(&keys, random6);
 
 uint64_t h = pairhash(&table, &keys, data, size);
 ```
+
+## Go
+
+```go
+import "github.com/mrigankad/pairhash/go" // the package is called pairhash
+
+state := pairhash.New() // once per table
+h := state.String("key")
+```
+
+It gives the same hashes as Rust and C too. Go's own `hash/maphash` is about as fast on short strings and up to 1.8 times
+as fast on long ones, so use this only for the proof, or for the same hashes in several languages.
 
 ## Contributing
 

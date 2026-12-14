@@ -1,0 +1,15 @@
+[package]
+name = "pairhash"
+version = "0.0.2"
+edition = "2021"
+rust-version = "1.73"
+license = "MIT OR Apache-2.0"
+exclude = ["assets", "bench"]
+repository = "https://github.com/mrigankad/pairhash"
+description = "A keyed hash for hash maps with a proven collision bound, built from 64-bit multiplies"
+
+[workspace]
+exclude = ["bench"]
+
+[profile.test]
+opt-level = 3

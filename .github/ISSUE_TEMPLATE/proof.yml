@@ -1,0 +1,18 @@
+name: A problem or question about the proof
+description: A step that is wrong, unclear, or that you checked and found right
+labels: [proof]
+body:
+  - type: input
+    id: step
+    attributes:
+      label: Which step of DESIGN.md?
+      placeholder: Step 1, the digest
+    validations:
+      required: true
+  - type: textarea
+    id: detail
+    attributes:
+      label: What did you find?
+      description: A counterexample with small words is the most convincing. "I checked this step and it is right" helps as well.
+    validations:
+      required: true

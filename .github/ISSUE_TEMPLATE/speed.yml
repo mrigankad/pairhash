@@ -1,0 +1,18 @@
+name: Benchmark results
+description: Numbers from your machine, above all from Apple, Intel and ARM servers
+labels: [speed]
+body:
+  - type: input
+    id: cpu
+    attributes:
+      label: CPU, system and Rust version
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output of `cd bench && cargo run --release`
+      description: Run it a few times with little else running, and paste the best.
+      render: text
+    validations:
+      required: true

@@ -3,6 +3,7 @@
 **If you change the algorithm**
 
 * Update the proof in `DESIGN.md` in the same pull request. A change that passes every test can still break the proof.
+* Change `proof/PairhashProof/Model.lean`, and make `lake build` pass again.
 * Change `reference/pairhash.py` from the new `DESIGN.md`, not from the Rust code, and write the vectors again:
   `python reference/pairhash.py > tests/vectors.txt`.
 * Make the same change in `c/pairhash.h` and `go/pairhash.go`.

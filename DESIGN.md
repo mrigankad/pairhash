@@ -43,7 +43,7 @@ hash = ((A0 + lo) * (A1 + hi) + B mod 2^128) >> 64
 **Claim.** Take two different sequences of calls, fixed before the keys are drawn, whose first difference is in the
 *value* of a call, not its kind (or where one sequence is the other followed by integers). Then for any `b` chosen
 bits of the hash, they are equal with probability at most `2^-b + 2 * 2^-64 + d / 2^126`, where `d` is the degree of the
-polynomials: two for every KiB of a long `write`, and two for every 128 key words. Without the `write`s of more than 64
+polynomials: two for every KiB of a long `write`, and two for every 120 key words (a block can end with up to 8 of its 128 unused). Without the `write`s of more than 64
 bytes it is `2^-b + 2^-64 + d / 2^126`. The last term is below 2^-70 up to 2^60 bytes. So for the full hash the total is about
 2^-63, or 2^-62.4 for long data.
 
@@ -75,7 +75,8 @@ bytes it is `2^-b + 2^-64 + d / 2^126`. The last term is below 2^-70 up to 2^60 
 For a map this means that the expected number of other keys in a bucket is what a random function would give, plus a
 negligible term, whichever keys were chosen in advance.
 
-Exhaustive tests of 4 bit versions cover the NH theorem, the polynomial of step 1, and step 4. Nobody else has checked the proof yet.
+**Lean has checked the whole proof**, for the full sizes and down to the bytes: see [proof](proof/README.md). The text above is
+for people. No person outside the project has reviewed either yet, above all whether the Lean statements say what they should.
 
 SMHasher3 was run with the fixed table of `with_seed`, and its seeds only choose `A0`, `A1` and `B`.
 

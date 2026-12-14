@@ -9,7 +9,8 @@ let mut map = pairhash::HashMap::default();
 map.insert("key", 1);
 ```
 
-**Experimental, version 0.0.5.** The output will still change, and nobody outside the project has checked the proof.
+**Experimental, version 0.0.6.** The output will still change. The proof is checked by Lean, but nobody outside the
+project has reviewed what it states.
 
 ## Speed
 
@@ -47,7 +48,8 @@ Best of 45 rounds. Each hash waits for the one before it, except in the last thr
 
 ![Absorb, chain, finish](assets/how.png)
 
-Each step has a known limit on collisions, and [DESIGN.md](DESIGN.md) adds them up. The limit covers inputs chosen without
+Each step has a known limit on collisions, and [DESIGN.md](DESIGN.md) adds them up. The proof assistant Lean has
+[checked the whole argument](proof/README.md), for the real sizes and down to the bytes. The limit covers inputs chosen without
 knowing the secrets. It says nothing about an attacker who can see hashes, and pairhash is not a cryptographic hash.
 
 ## Tests
@@ -90,6 +92,6 @@ as fast on long ones, so use this only for the proof, or for the same hashes in 
 
 ## Contributing
 
-The most useful help is checking one step of the proof. [CONTRIBUTING.md](CONTRIBUTING.md) has the rules for changes.
+The most useful help is checking that the Lean statements in [proof](proof/README.md) say what they should. [CONTRIBUTING.md](CONTRIBUTING.md) has the rules for changes.
 
 Licensed under [MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE).

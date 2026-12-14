@@ -5,8 +5,8 @@ body:
   - type: input
     id: step
     attributes:
-      label: Which step of DESIGN.md?
-      placeholder: Step 1, the digest
+      label: Which step of DESIGN.md, or which statement in proof/?
+      placeholder: Step 1, or pairhash_bound
     validations:
       required: true
   - type: textarea

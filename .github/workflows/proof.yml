@@ -1,0 +1,32 @@
+name: Proof
+on:
+  push:
+    branches: [main]
+    paths: [proof/**, tests/vectors.txt, .github/workflows/proof.yml]
+  pull_request:
+    paths: [proof/**, tests/vectors.txt, .github/workflows/proof.yml]
+permissions:
+  contents: read
+
+jobs:
+  lean:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: proof
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install elan
+        run: |
+          curl -sSfLO https://github.com/leanprover/elan/releases/download/v4.5.0/elan-x86_64-unknown-linux-gnu.tar.gz
+          tar xzf elan-*.tar.gz && ./elan-init -y --default-toolchain none
+          rm elan-* && echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - run: lake exe cache get
+      - run: lake build | tee build.log
+      - name: No gaps, and only the standard axioms
+        run: |
+          test "$(grep -cF 'depends on axioms: [propext, Classical.choice, Quot.sound]' build.log)" = 4
+          ! grep -E 'sorry' build.log
+      - name: The model gives the same hashes
+        run: lake env lean --run Vectors.lean ../tests/vectors.txt

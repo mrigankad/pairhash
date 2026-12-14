@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.6
+
+The output is the same as in 0.0.2.
+
+* The proof is checked by Lean 4, in `proof/`, from the bytes to the final number.
+* `DESIGN.md` said that the degree grows by two for every 128 key words. It is 120, as a block can end early. This
+  changes nothing visible in the bound.
+
 ## 0.0.5
 
 The output is the same as in 0.0.2.

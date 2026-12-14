@@ -1,15 +1,15 @@
 <p align="center"><img src="assets/banner.png" alt="pairhash: a fast hash for maps, with a proof of how rarely two keys collide"></p>
 
 Many fast hashes are tested hard but have no proof. pairhash has a proven limit: two keys picked without knowing the
-secret get the same 64 bit hash at most about once in 6 quintillion tries. It is safe Rust with no dependencies, and needs
-no special CPU.
+secret get the same 64 bit hash at most about once in 6 quintillion tries. It is safe Rust with no dependencies, works
+without the standard library, and needs no special CPU.
 
 ```rust
 let mut map = pairhash::HashMap::default();
 map.insert("key", 1);
 ```
 
-**Experimental, version 0.0.3.** The output will still change, and nobody outside the project has checked the proof.
+**Experimental, version 0.0.4.** The output will still change, and nobody outside the project has checked the proof.
 
 ## Speed
 
@@ -54,7 +54,8 @@ knowing the secrets. It says nothing about an attacker who can see hashes, and p
 
 ![How often each output bit flips, with one step removed and as it is](assets/tests.png)
 
-* [SMHasher3](https://gitlab.com/fwojcik/smhasher3), the default suite: 188 of 188 tests pass ([log](results/smhasher3.txt))
+* [SMHasher3](https://gitlab.com/fwojcik/smhasher3), the default suite: 188 of 188 tests pass ([log](results/smhasher3.txt)), and the
+  longer one: 252 of 252 ([log](results/smhasher3-extra.txt))
 * 21 million sparse inputs from aHash's own tests, with no collision
 * 161 hashes that match a separate version written in Python from the design
 * Small versions of the main steps, checked over every possible key

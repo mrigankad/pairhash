@@ -1,4 +1,4 @@
-/* pairhash 0.0.3: a keyed hash for hash maps with a proven limit on collisions.
+/* pairhash 0.0.4: a keyed hash for hash maps with a proven limit on collisions.
  * The same output as the Rust crate. See DESIGN.md for the algorithm, the proof, and what it does not cover.
  * It is not a cryptographic hash. One header, C99 or C++11. License: MIT OR Apache-2.0.
  *

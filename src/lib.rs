@@ -11,18 +11,33 @@
 //!    different for every map.
 //!
 //! See DESIGN.md for the collision bound, its proof, and what it does not cover.
+//!
+//! ```
+//! # #[cfg(feature = "std")] {
+//! let mut map = pairhash::HashMap::default();
+//! map.insert("key", 1);
+//! assert_eq!(map["key"], 1);
+//! # }
+//! ```
+//!
+//! # Without the standard library
+//!
+//! Turn off the default feature `std`. `RandomState::new` and the map types are then missing, as they need random
+//! numbers from the operating system. Bring your own to [`Table::from_random`] and [`RandomState::with_keys`].
 
-use std::cell::Cell;
-use std::hash::{BuildHasher, Hasher};
-use std::sync::OnceLock;
+#![cfg_attr(not(feature = "std"), no_std)]
+#![forbid(unsafe_code)]
+#![warn(missing_docs)]
+
+use core::fmt;
+use core::hash::{BuildHasher, Hasher};
 
 /// Key words per block.
 const WORDS: usize = 128;
 const P127: u128 = (1 << 127) - 1;
 
-/// The secret key words for absorbing input. One table is shared by the whole process.
-#[derive(Debug)]
-struct Table {
+/// The secret key words for absorbing input. One table is enough for a whole program.
+pub struct Table {
     words: [u64; WORDS],
     /// The same two for the data of long `write`s only. Their results are input to the polynomial at `point`, so
     /// the proof needs them to be independent of it.
@@ -33,21 +48,27 @@ struct Table {
 }
 
 impl Table {
-    fn generate(mut next: impl FnMut() -> u64) -> Table {
-        let mut words = || {
-            let mut words = [0; WORDS];
-            words.iter_mut().for_each(|w| *w = next());
-            words
-        };
-        let (words, long) = (words(), words());
-        let mut point = || (u128::from(next()) << 64 | u128::from(next())) >> 2;
-        let (point, long_point) = (point(), point());
-        Table { words, point, long, long_point }
+    /// A table from random words. They must come from a good source, such as the operating system, and stay secret:
+    /// otherwise the limit on collisions does not hold.
+    pub const fn from_random(random: &[u64; 260]) -> Table {
+        let (mut words, mut long) = ([0; WORDS], [0; WORDS]);
+        let mut i = 0;
+        while i < WORDS {
+            words[i] = random[i];
+            long[i] = random[WORDS + i];
+            i += 1;
+        }
+        let point = wide(random[256], random[257]) >> 2;
+        Table { words, long, point, long_point: wide(random[258], random[259]) >> 2 }
     }
 }
 
+const fn wide(high: u64, low: u64) -> u128 {
+    (high as u128) << 64 | low as u128
+}
+
 /// The keys of the finishing step: 128 bits each.
-#[derive(Debug, Clone, Copy)]
+#[derive(Clone, Copy)]
 struct Finish {
     a0: u128,
     a1: u128,
@@ -55,86 +76,73 @@ struct Finish {
 }
 
 impl Finish {
-    fn generate(mut next: impl FnMut() -> u64) -> Finish {
-        let mut wide = || u128::from(next()) << 64 | u128::from(next());
-        Finish { a0: wide(), a1: wide(), b: wide() }
+    const fn from_random(r: &[u64; 6]) -> Finish {
+        Finish { a0: wide(r[0], r[1]), a1: wide(r[2], r[3]), b: wide(r[4], r[5]) }
     }
 }
 
-struct Process {
-    table: Table,
-    /// Derives the keys of each map.
-    derive: Finish,
-}
-
-/// Process-wide secrets. Their entropy is what the standard library gets from the OS for its own `RandomState`.
-fn process() -> &'static Process {
-    static PROCESS: OnceLock<Process> = OnceLock::new();
-    PROCESS.get_or_init(|| {
-        let sip = std::collections::hash_map::RandomState::new();
-        let mut i = 0_u64;
-        let mut next = || {
-            i += 1;
-            sip.hash_one(i)
-        };
-        Process { table: Table::generate(&mut next), derive: Finish::generate(&mut next) }
-    })
-}
-
-fn splitmix(state: &mut u64) -> u64 {
-    *state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
-    let mut z = *state;
-    z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-    z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-    z ^ (z >> 31)
+/// The first `N` outputs of SplitMix64.
+const fn splitmix<const N: usize>(mut state: u64) -> [u64; N] {
+    let mut out = [0; N];
+    let mut i = 0;
+    while i < N {
+        state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut z = state;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        out[i] = z ^ (z >> 31);
+        i += 1;
+    }
+    out
 }
 
 /// Builds [`PairHasher`]s. Every `RandomState::new()` has different keys.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct RandomState {
     table: &'static Table,
     finish: Finish,
 }
 
 impl RandomState {
+    /// Keys that nobody can know: the secrets of the process, and a count, so that every map has different ones.
+    #[cfg(feature = "std")]
     pub fn new() -> Self {
-        thread_local!(static COUNT: Cell<u64> = const { Cell::new(0) });
-        static THREADS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-        thread_local!(static THREAD: u64 = THREADS.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
-        let process = process();
-        let map = COUNT.with(|c| c.replace(c.get().wrapping_add(1)));
-        let thread = THREAD.with(|t| *t);
-        let mut i = 0_u64;
-        let finish = Finish::generate(|| {
-            i += 1;
-            let mut h = PairHasher::new(&process.table, process.derive);
-            h.write_u64(map);
-            h.write_u64(thread);
-            h.write_u64(i);
-            h.finish()
-        });
-        RandomState { table: &process.table, finish }
+        random::state()
     }
 
     /// The same hashes in every run and on every platform. The keys are then public to anyone who knows the seed and
     /// the source, so do not use this where an attacker chooses the input.
-    pub fn with_seed(mut seed: u64) -> Self {
-        static FIXED: OnceLock<Table> = OnceLock::new();
-        let table = FIXED.get_or_init(|| {
-            let mut s = 0x243f_6a88_85a3_08d3;
-            Table::generate(|| splitmix(&mut s))
-        });
-        RandomState { table, finish: Finish::generate(|| splitmix(&mut seed)) }
+    pub fn with_seed(seed: u64) -> Self {
+        static FIXED: Table = Table::from_random(&splitmix(0x243f_6a88_85a3_08d3));
+        RandomState { table: &FIXED, finish: Finish::from_random(&splitmix(seed)) }
     }
 
-    /// New table and finishing keys, for measuring over random keys. Leaks the table.
-    #[doc(hidden)]
-    pub fn leak_fully_keyed(mut seed: u64) -> Self {
-        let table = Box::leak(Box::new(Table::generate(|| splitmix(&mut seed))));
-        RandomState { table, finish: Finish::generate(|| splitmix(&mut seed)) }
+    /// Keys from your own random words. Use six new ones for every map.
+    pub const fn with_keys(table: &'static Table, random: &[u64; 6]) -> Self {
+        RandomState { table, finish: Finish::from_random(random) }
     }
 }
 
+// The keys must not end up in a log.
+impl fmt::Debug for Table {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Table { .. }")
+    }
+}
+
+impl fmt::Debug for RandomState {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("RandomState { .. }")
+    }
+}
+
+impl fmt::Debug for PairHasher {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("PairHasher { .. }")
+    }
+}
+
+#[cfg(feature = "std")]
 impl Default for RandomState {
     #[inline]
     fn default() -> Self {
@@ -150,11 +158,60 @@ impl BuildHasher for RandomState {
     }
 }
 
+#[cfg(feature = "std")]
+mod random {
+    use super::{Finish, PairHasher, RandomState, Table};
+    use core::hash::{BuildHasher, Hasher};
+    use std::cell::Cell;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::sync::OnceLock;
+
+    struct Process {
+        table: Table,
+        /// Derives the keys of each map.
+        derive: Finish,
+    }
+
+    /// Process-wide secrets. Their entropy is what the standard library gets from the OS for its own `RandomState`.
+    fn process() -> &'static Process {
+        static PROCESS: OnceLock<Process> = OnceLock::new();
+        PROCESS.get_or_init(|| {
+            let sip = std::collections::hash_map::RandomState::new();
+            let random = |from: u64, i: usize| sip.hash_one(from + i as u64);
+            Process {
+                table: Table::from_random(&core::array::from_fn(|i| random(0, i))),
+                derive: Finish::from_random(&core::array::from_fn(|i| random(260, i))),
+            }
+        })
+    }
+
+    pub fn state() -> RandomState {
+        thread_local!(static COUNT: Cell<u64> = const { Cell::new(0) });
+        static THREADS: AtomicU64 = AtomicU64::new(0);
+        thread_local!(static THREAD: u64 = THREADS.fetch_add(1, Ordering::Relaxed));
+        let process = process();
+        let map = COUNT.with(|c| c.replace(c.get().wrapping_add(1)));
+        let thread = THREAD.with(|t| *t);
+        let random = core::array::from_fn(|i| {
+            let mut h = PairHasher::new(&process.table, process.derive);
+            h.write_u64(map);
+            h.write_u64(thread);
+            h.write_u64(i as u64);
+            h.finish()
+        });
+        RandomState { table: &process.table, finish: Finish::from_random(&random) }
+    }
+}
+
+/// The standard library's map, with this hash.
+#[cfg(feature = "std")]
 pub type HashMap<K, V> = std::collections::HashMap<K, V, RandomState>;
+/// The standard library's set, with this hash.
+#[cfg(feature = "std")]
 pub type HashSet<T> = std::collections::HashSet<T, RandomState>;
 
 /// The state of one hash computation.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct PairHasher {
     /// `chain`, plus the terms of this block.
     acc: u128,
@@ -382,9 +439,10 @@ mod tests {
 
     #[test]
     fn mul_p127_matches_double_and_add() {
-        let mut s = 1;
+        let random = splitmix::<80_000>(1);
+        let mut random = random.chunks_exact(2).map(|w| super::wide(w[0], w[1]));
         for i in 0..20_000 {
-            let mut wide = || u128::from(splitmix(&mut s)) << 64 | u128::from(splitmix(&mut s));
+            let mut wide = || random.next().unwrap();
             let x = if i % 50 == 0 { P127 - (i as u128 / 50) % 3 } else { wide() >> 1 };
             let k = if i % 70 == 0 { (1 << 126) - 1 } else { wide() >> 2 };
             let mut want = 0_u128;
@@ -434,7 +492,7 @@ mod tests {
                         (a0 + lo) * (a1 + hi)
                     };
                     for b in 0..256_u32 {
-                        let f = |x| (p(x) + b >> 4) & 15;
+                        let f = |x| ((p(x) + b) >> 4) & 15;
                         seen[(f(x) << 4 | f(y)) as usize] += 1;
                     }
                 }

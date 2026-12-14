@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.4
+
+The output is the same as in 0.0.2.
+
+* `Debug` no longer prints the secret keys. Before, logging a `RandomState` or anything that contains one gave them away.
+* Works without the standard library: turn off the default feature `std`.
+* `Table::from_random` and `RandomState::with_keys`, for keys from your own random words.
+* SMHasher3's longer suite (`--extra`) passes as well, 252 of 252.
+
 ## 0.0.3
 
 The output is the same as in 0.0.2.

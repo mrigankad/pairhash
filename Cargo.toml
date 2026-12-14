@@ -1,6 +1,6 @@
 [package]
 name = "pairhash"
-version = "0.0.3"
+version = "0.0.4"
 edition = "2021"
 rust-version = "1.73"
 license = "MIT OR Apache-2.0"
@@ -8,8 +8,17 @@ exclude = ["assets", "bench", "c", "results", ".github"]
 repository = "https://github.com/mrigankad/pairhash"
 description = "A keyed hash for hash maps with a proven collision bound, built from 64-bit multiplies"
 
+[features]
+default = ["std"]
+# RandomState::new, HashMap and HashSet
+std = []
+
 [workspace]
 exclude = ["bench"]
 
 [profile.test]
 opt-level = 3
+
+[[test]]
+name = "quality"
+required-features = ["std"]

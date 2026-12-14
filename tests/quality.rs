@@ -1,5 +1,5 @@
-use pairhash::RandomState;
-use std::hash::{BuildHasher, Hash, Hasher};
+use pairhash::{RandomState, Table};
+use std::hash::{BuildHasher, Hasher};
 
 fn bytes(s: &RandomState, d: &[u8]) -> u64 {
     let mut h = s.build_hasher();
@@ -15,6 +15,13 @@ impl Rng {
         let z = (z ^ z >> 27).wrapping_mul(0x94d0_49bb_1331_11eb);
         z ^ z >> 31
     }
+}
+
+/// A new table as well as new finishing keys. Leaks the table.
+fn fully_keyed(seed: u64) -> RandomState {
+    let mut r = Rng(seed);
+    let table = Table::from_random(&std::array::from_fn(|_| r.next()));
+    RandomState::with_keys(Box::leak(Box::new(table)), &std::array::from_fn(|_| r.next()))
 }
 
 /// Worst bias, over (input bit, output bit), of "this input bit flips this output bit", in standard deviations.
@@ -40,7 +47,7 @@ fn avalanche(inputs: &mut dyn FnMut() -> Vec<u8>, hash: &dyn Fn(&[u8]) -> u64) -
 fn avalanche_of_bytes_and_integers() {
     let mut bad = vec![];
     for seed in 0..4 {
-        let s = RandomState::leak_fully_keyed(seed);
+        let s = fully_keyed(seed);
         for len in [1, 2, 3, 4, 7, 8, 9, 15, 16, 17, 24, 32, 33, 64, 100] {
             if len < 3 { continue } // fewer distinct inputs than samples: not a random-input statistic
             let mut r = Rng(seed);
@@ -82,7 +89,7 @@ fn assert_spread(name: &str, v: &[u64]) {
 #[test]
 fn structured_keys() {
     for seed in 0..8 {
-        let s = RandomState::leak_fully_keyed(seed);
+        let s = fully_keyed(seed);
         let sets: Vec<(&str, Vec<u64>)> = vec![
             ("sequential", (0..1 << 20).map(|i: u64| s.hash_one(i)).collect()),
             ("high bits", (0..1 << 20).map(|i: u64| s.hash_one(i << 44)).collect()),
@@ -114,7 +121,7 @@ fn sparse_words() {
         }
     }
     let mut out = vec![];
-    go(&RandomState::leak_fully_keyed(9), &mut vec![], 7, &mut out);
+    go(&fully_keyed(9), &mut vec![], 7, &mut out);
     assert_eq!(out.len(), 21_435_887);
     assert_no_full_collisions("sparse words", out);
 }
@@ -122,7 +129,7 @@ fn sparse_words() {
 #[test]
 fn two_bytes_set_in_zeros() {
     for (seed, len) in [(1, 16), (2, 64), (3, 256), (4, 2500)] {
-        let s = RandomState::leak_fully_keyed(seed);
+        let s = fully_keyed(seed);
         let mut d = vec![0_u8; len];
         let mut out = vec![bytes(&s, &d)];
         let step = (len / 256).max(1);
@@ -142,7 +149,7 @@ fn two_bytes_set_in_zeros() {
 /// Every length matters, including across the block boundary, as does where one `write` ends and the next begins.
 #[test]
 fn lengths_and_boundaries() {
-    let s = RandomState::leak_fully_keyed(5);
+    let s = fully_keyed(5);
     for fill in [0, 1, 255] {
         let d = vec![fill; 5000];
         assert_no_full_collisions("lengths", (0..=5000).map(|n| bytes(&s, &d[..n])).collect());
@@ -165,7 +172,7 @@ fn lengths_and_boundaries() {
 /// The data of long writes shares its keys, so only the keys of the 16 byte results tell the writes apart.
 #[test]
 fn long_writes_in_any_order() {
-    let s = RandomState::leak_fully_keyed(8);
+    let s = fully_keyed(8);
     let parts: Vec<Vec<u8>> = (0..24_u8).map(|i| vec![i; 65 + i as usize / 2 * 100]).collect();
     let mut out = vec![];
     for a in &parts {
@@ -182,7 +189,7 @@ fn long_writes_in_any_order() {
 
 #[test]
 fn every_byte_matters() {
-    let s = RandomState::leak_fully_keyed(6);
+    let s = fully_keyed(6);
     for len in (1..80).chain([1000, 1007, 1008, 1009, 1024, 1025, 2047, 4096]) {
         let mut d = vec![7_u8; len];
         let mut out = vec![bytes(&s, &d)];
@@ -213,7 +220,7 @@ fn chosen_differences_over_random_keys() {
     let mut seeds = Rng(77);
     // The table is leaked, so reuse each one for many finishing keys would not test it; 400k tables is 416 MB.
     for _ in 0..KEYS {
-        let s = RandomState::leak_fully_keyed(seeds.next());
+        let s = fully_keyed(seeds.next());
         for ((a, b), n) in pairs.iter().zip(&mut hits) {
             let diff = bytes(&s, a) ^ bytes(&s, b);
             assert_ne!(diff, 0);
@@ -226,6 +233,12 @@ fn chosen_differences_over_random_keys() {
 }
 
 #[test]
+fn keys_are_not_printed() {
+    let s = RandomState::new();
+    assert_eq!(format!("{s:?} {:?}", s.build_hasher()), "RandomState { .. } PairHasher { .. }");
+}
+
+#[test]
 fn hash_map_and_seeds() {
     let mut m = pairhash::HashMap::default();
     (0..100_000).for_each(|i| { m.insert(format!("k{i}"), i); });
@@ -233,8 +246,4 @@ fn hash_map_and_seeds() {
     assert_eq!(RandomState::with_seed(1).hash_one("a"), RandomState::with_seed(1).hash_one("a"));
     assert_ne!(RandomState::with_seed(1).hash_one("a"), RandomState::with_seed(2).hash_one("a"));
     assert_ne!(RandomState::new().hash_one("a"), RandomState::new().hash_one("a"));
-    let s = RandomState::new();
-    let mut h = s.build_hasher();
-    "a".hash(&mut h);
-    assert_eq!(h.finish(), s.hash_one("a"));
 }

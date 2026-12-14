@@ -71,6 +71,8 @@ negligible term, whichever keys were chosen in advance.
 
 Exhaustive tests of 4 bit versions cover the NH theorem and step 4. Nobody else has checked the proof yet.
 
+SMHasher3 was run with the fixed table of `with_seed`, and its seeds only choose `A0`, `A1` and `B`.
+
 ## What the bound does not cover
 
 * **An attacker who sees hashes**, or learns about them from timing, and adapts. The bound is about inputs chosen

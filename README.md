@@ -9,8 +9,7 @@ let mut map = pairhash::HashMap::default();
 map.insert("key", 1);
 ```
 
-**Experimental, version 0.0.2.** The output will still change, SMHasher3 has not been run, and nobody outside the project
-has checked the proof.
+**Experimental, version 0.0.3.** The output will still change, and nobody outside the project has checked the proof.
 
 ## Speed
 
@@ -55,12 +54,26 @@ knowing the secrets. It says nothing about an attacker who can see hashes, and p
 
 ![How often each output bit flips, with one step removed and as it is](assets/tests.png)
 
+* [SMHasher3](https://gitlab.com/fwojcik/smhasher3), the default suite: 188 of 188 tests pass ([log](results/smhasher3.txt))
 * 21 million sparse inputs from aHash's own tests, with no collision
 * 161 hashes that match a separate version written in Python from the design
 * Small versions of the main steps, checked over every possible key
 * Eight bugs planted on purpose, all caught
 
 Run them with `cargo test --release`, and the benchmark with `cd bench && cargo run --release`.
+
+## C and C++
+
+[c/pairhash.h](c/pairhash.h) is one header for C99 or C++11, and gives the same hashes as the Rust crate.
+
+```c
+static pairhash_table table;             // once per process
+pairhash_table_init(&table, random260);  // 260 random words from the operating system
+pairhash_keys keys;                      // once per map
+pairhash_keys_init(&keys, random6);
+
+uint64_t h = pairhash(&table, &keys, data, size);
+```
 
 ## Contributing
 

@@ -1,0 +1,65 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo test --release
+
+  oldest-rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install 1.73 --profile minimal
+      - run: cargo +1.73 build
+
+  # 32 bit, and big endian under emulation: the same vectors must come out.
+  other-targets:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y gcc-multilib gcc-s390x-linux-gnu qemu-user
+      - run: rustup target add i686-unknown-linux-gnu s390x-unknown-linux-gnu
+      - name: Rust, 32 bit
+        run: cargo test --release --target i686-unknown-linux-gnu --lib --test vectors
+      - name: Rust, big endian
+        run: cargo test --release --target s390x-unknown-linux-gnu --lib --test vectors
+        env:
+          CARGO_TARGET_S390X_UNKNOWN_LINUX_GNU_LINKER: s390x-linux-gnu-gcc
+          CARGO_TARGET_S390X_UNKNOWN_LINUX_GNU_RUNNER: qemu-s390x -L /usr/s390x-linux-gnu
+      - name: C, 32 bit
+        run: gcc -m32 -O2 -Wall -Wextra -Werror c/test.c -o test32 && ./test32
+      - name: C, big endian
+        run: s390x-linux-gnu-gcc -O2 -static -Wall -Wextra -Werror c/test.c -o testbe && qemu-s390x ./testbe
+
+  c:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: gcc -std=c99 -O2 -Wall -Wextra -Wpedantic -Wconversion -Werror c/test.c -o t && ./t
+      - run: clang -std=c99 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -Wall -Wextra -Werror c/test.c -o t && ./t
+      - run: g++ -x c++ -std=c++11 -O2 -Wall -Wextra -Werror c/test.c -o t && ./t
+      - name: The vectors are what the reference makes
+        run: python3 reference/pairhash.py | diff - tests/vectors.txt
+
+  c-msvc:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat"
+          cl /O2 /W3 /WX /D_CRT_SECURE_NO_WARNINGS c\test.c /Fe:test.exe && test.exe

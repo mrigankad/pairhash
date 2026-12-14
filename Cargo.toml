@@ -1,10 +1,10 @@
 [package]
 name = "pairhash"
-version = "0.0.2"
+version = "0.0.3"
 edition = "2021"
 rust-version = "1.73"
 license = "MIT OR Apache-2.0"
-exclude = ["assets", "bench"]
+exclude = ["assets", "bench", "c", "results", ".github"]
 repository = "https://github.com/mrigankad/pairhash"
 description = "A keyed hash for hash maps with a proven collision bound, built from 64-bit multiplies"
 

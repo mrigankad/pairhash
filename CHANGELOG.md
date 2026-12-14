@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.3
+
+The output is the same as in 0.0.2.
+
+* A version in C: one header, `c/pairhash.h`, which also works without 128 bit integers.
+* SMHasher3's default suite passes, 188 of 188. The log is in `results/smhasher3.txt`.
+* Automatic tests on x86-64, ARM64, 32 bit and big endian.
+
 ## 0.0.2
 
 The output changed.

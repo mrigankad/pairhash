@@ -1,12 +1,14 @@
 <p align="center"><img src="assets/banner.png" alt="pairhash: a fast hash for maps, with a proof of how rarely two keys collide"></p>
 
+[![crates.io](https://img.shields.io/crates/v/pairhash.svg)](https://crates.io/crates/pairhash) [![docs.rs](https://docs.rs/pairhash/badge.svg)](https://docs.rs/pairhash)
+
 Many fast hashes are tested hard but have no proof. pairhash has a proven limit: two keys picked without knowing the
 secret get the same 64 bit hash at most about once in 6 quintillion tries. It is safe Rust with no dependencies, works
 without the standard library, and needs no special CPU.
 
 ```toml
 [dependencies]
-pairhash = { git = "https://github.com/mrigankad/pairhash", tag = "v0.0.7" }
+pairhash = "0.0.7"
 ```
 
 ```rust
